@@ -12,7 +12,7 @@ $dotenv->safeLoad();
 $dotenv->required(['ALPHASMS_API_KEY', 'ALPHASMS_SENDER_NAME']);
 
 $config = new AlphaSms\EnvironmentConfig();
-$service = new AlphaSms\Service($config, new \GuzzleHttp\Client());
+$service = new AlphaSms\Service($config, new \GuzzleHttp\Client(), 'cli');
 
 $application = new Application("AlphaSMS CLI Tool", "3.0");
 $application->addCommands([

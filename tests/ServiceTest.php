@@ -30,7 +30,8 @@ class ServiceTest extends TestCase
         $this->config->method('getWebhookUrl')->willReturn(null);
         $this->service = new Delivery\AlphaSms\Service(
             $this->config,
-            $this->client
+            $this->client,
+            'example',
         );
         Carbon::setTestNow(Carbon::createFromTimestamp(1739994599));
     }
@@ -45,7 +46,7 @@ class ServiceTest extends TestCase
         $messages = [
             new Delivery\Message('SMS Text 1', '38093000000'),
             new Delivery\Message('Text SMS 2', '38097000000', [
-                Delivery\Options::TTL => 1000,
+                Delivery\Options::TTL => 3600,
             ]),
             new Delivery\Message('Text SMS 3', '38098000000', [
                 Delivery\Options::SENDER_NAME => 'AlternateSenderName',
@@ -77,7 +78,7 @@ class ServiceTest extends TestCase
             ->method('request')
             ->with(
                 'POST',
-                'https://alphasms.ua/api/json.php',
+                'https://api.alphasms.ua/api/json.php',
                 $this->callback(function (array $options) use (&$capturedIds): bool {
                     $body = $options[GuzzleHttp\RequestOptions::JSON];
                     $this->assertEquals(self::TEST_API_KEY, $body['auth']);
@@ -96,7 +97,7 @@ class ServiceTest extends TestCase
                             'phone' => '38097000000',
                             'sms_signature' => 'testSenderName',
                             'sms_message' => 'Text SMS 2',
-                            'sms_lifetime' => 1000
+                            'sms_lifetime' => 3600
                         ],
                         [
                             'type' => 'sms',
@@ -145,7 +146,7 @@ class ServiceTest extends TestCase
 
                     foreach ($body['data'] as $i => $item) {
                         $this->assertArrayHasKey('id', $item);
-                        $this->assertStringStartsWith('i_', $item['id']);
+                        $this->assertSame(100 + $i, $item['id']);
                         $capturedIds[] = $item['id'];
 
                         foreach ($expectedData[$i] as $key => $value) {
@@ -184,27 +185,26 @@ class ServiceTest extends TestCase
                 return new GuzzleHttp\Psr7\Response(
                     200,
                     [],
-                    json_encode(['success' => true, 'data' => $responseData])
+                    json_encode(['success' => true, 'data' => array_reverse($responseData)])
                 );
             });
 
-        $results = [...$this->service->batch($messages)];
+        $attempts = [];
+        foreach ($messages as $i => $message) {
+            $attempts[] = new Delivery\Attempt("a$i", $message, (string)(100 + $i));
+        }
+        $results = $this->service->submit(new Delivery\Request($this->service->scope(), 'op', ...$attempts));
 
         $this->assertCount(8, $results);
 
         // Verify first 7 results are accepted
         for ($i = 0; $i < 7; $i++) {
-            $this->assertEquals((string)(101 + $i), $results[$i]->messageId());
-            $this->assertEquals($messages[$i], $results[$i]->message());
-            $this->assertEquals(Delivery\Result\Status::Accepted, $results[$i]->status());
-            $this->assertNull($results[$i]->reason());
+            $this->assertSame((string)(101 + $i), $results[$i]->gatewayId);
+            $this->assertSame("a$i", $results[$i]->attemptId);
+            $this->assertTrue($results[$i]->isAccepted());
         }
-
-        // Verify last result is rejected
-        $this->assertEquals($capturedIds[7], $results[7]->messageId());
-        $this->assertEquals($messages[7], $results[7]->message());
-        $this->assertEquals(Delivery\Result\Status::Rejected, $results[7]->status());
-        $this->assertEquals('Error in Alpha-name', $results[7]->reason());
+        $this->assertNull($results[7]->gatewayId);
+        $this->assertSame(Delivery\SubmissionStatus::Rejected, $results[7]->status);
     }
 
     public static function balanceDataProvider(): array
@@ -563,7 +563,8 @@ JSON,
                 self::TEST_SENDER_NAME,
                 'https://wearesho.com/config-webhook',
             ),
-            $this->client
+            $this->client,
+            'example',
         );
         $this->configureClient(
             [
@@ -598,7 +599,8 @@ JSON,
                 self::TEST_SENDER_NAME,
                 'https://wearesho.com/config-webhook',
             ),
-            $this->client
+            $this->client,
+            'example',
         );
         $this->configureClient(
             [
@@ -650,7 +652,7 @@ JSON,
         $this->client
             ->expects($this->once())
             ->method('request')
-            ->with('POST', 'https://alphasms.ua/api/json.php', [
+            ->with('POST', 'https://api.alphasms.ua/api/json.php', [
                 GuzzleHttp\RequestOptions::JSON => $expectedRequestBody,
             ])
             ->willReturn(
