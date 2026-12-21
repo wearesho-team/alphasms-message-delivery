@@ -31,6 +31,7 @@ class SendMessageCommand extends Command
         $io = new SymfonyStyle($input, $output);
         $helper = $this->getHelper('question');
         $messages = [];
+        $attempts = [];
 
         $io->title('Interactive SMS Sender');
 
@@ -58,7 +59,9 @@ class SendMessageCommand extends Command
                 $text = $helper->ask($input, $output, $messageQuestion);
 
                 // Create message object
-                $messages[] = new Delivery\Message($text, $recipient);
+                $messages[] = $message = new Delivery\Message($text, $recipient);
+                $clientId = $io->ask('Preallocated numeric client ID');
+                $attempts[] = new Delivery\Attempt(bin2hex(random_bytes(16)), $message, $clientId);
 
                 // Ask if user wants to send another message
                 $continue = $io->confirm('Do you want to send another message?', false);
@@ -83,22 +86,24 @@ class SendMessageCommand extends Command
             $io->section('Sending Messages');
             $io->progressStart(count($messages));
 
-            $results = $this->service->batch($messages);
+            $results = $this->service->submit(
+                new Delivery\Request($this->service->scope(), bin2hex(random_bytes(16)), ...$attempts),
+            );
             $io->progressFinish();
 
             // Show results
             $io->section('Results');
             $resultRows = [];
-            foreach ($results as $result) {
-                $status = $result->status();
+            foreach ($results as $i => $result) {
+                $status = $result->status;
                 $statusText = $status->value;
-                $statusStyle = $status->isSuccess() ? 'fg=green' : 'fg=red';
+                $statusStyle = $result->isAccepted() ? 'fg=green' : 'fg=red';
 
                 $resultRows[] = [
-                    $result->messageId(),
-                    $result->message()->getRecipient(),
+                    $result->gatewayId ?? 'N/A',
+                    $messages[$i]->getRecipient(),
                     "<$statusStyle>$statusText</>",
-                    $result->reason() ?? 'N/A'
+                    $result->reason ?? 'N/A'
                 ];
             }
 

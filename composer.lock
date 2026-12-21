@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "ca736cfa843d9b9f165aa34b12c99ad2",
+    "content-hash": "c605fbf494f268a11cbbb337df3c9e3b",
     "packages": [
         {
             "name": "carbonphp/carbon-doctrine-types",
@@ -1390,30 +1390,29 @@
         },
         {
             "name": "wearesho-team/message-delivery",
-            "version": "2.3.1",
+            "version": "dev-feat/delivery-receipts",
             "source": {
                 "type": "git",
                 "url": "https://github.com/wearesho-team/message-delivery.git",
-                "reference": "7df3bab224a046cd9fde3b3d072d5ca43b3be1a9"
+                "reference": "b41450ebaf361b3f4ef2438d2fe30c366c5feb05"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/wearesho-team/message-delivery/zipball/7df3bab224a046cd9fde3b3d072d5ca43b3be1a9",
-                "reference": "7df3bab224a046cd9fde3b3d072d5ca43b3be1a9",
+                "url": "https://api.github.com/repos/wearesho-team/message-delivery/zipball/b41450ebaf361b3f4ef2438d2fe30c366c5feb05",
+                "reference": "b41450ebaf361b3f4ef2438d2fe30c366c5feb05",
                 "shasum": ""
             },
             "require": {
-                "nesbot/carbon": "^3.8",
-                "php": "^8.1"
+                "php": ">=8.4"
             },
             "require-dev": {
-                "phpunit/phpunit": "^10.5",
-                "squizlabs/php_codesniffer": "^3.7"
+                "phpunit/phpunit": "^13.4",
+                "squizlabs/php_codesniffer": "^4.0"
             },
             "suggest": {
-                "wearesho-team/alphasms-message-delivery": "AlphaSMS Delivery\\Service integration",
-                "wearesho-team/turbosms-message-delivery": "TurboSMS Delivery\\Service integration",
-                "wearesho-team/yii2-message-delivery": "Yii2 implementation of Delivery\\RepositoryInterface"
+                "wearesho-team/alphasms-message-delivery": "AlphaSMS integration (requires a 3.x-compatible adapter)",
+                "wearesho-team/turbosms-message-delivery": "TurboSMS integration (requires a 3.x-compatible adapter)",
+                "wearesho-team/yii2-message-delivery": "Yii2 history integration (requires a 3.x-compatible adapter)"
             },
             "type": "library",
             "autoload": {
@@ -1434,9 +1433,10 @@
             "description": "Message Delivery Interfaces",
             "support": {
                 "issues": "https://github.com/wearesho-team/message-delivery/issues",
-                "source": "https://github.com/wearesho-team/message-delivery/tree/2.3.1"
+                "source": "https://github.com/wearesho-team/message-delivery/tree/feat/delivery-receipts"
             },
-            "time": "2026-06-24T20:46:38+00:00"
+            "time": "2026-12-20T23:33:42+00:00",
+            "published-time": "2026-12-20T23:33:47+00:00"
         }
     ],
     "packages-dev": [
@@ -4245,7 +4245,9 @@
     ],
     "aliases": [],
     "minimum-stability": "stable",
-    "stability-flags": {},
+    "stability-flags": {
+        "wearesho-team/message-delivery": 20
+    },
     "prefer-stable": false,
     "prefer-lowest": false,
     "platform": {
@@ -4256,5 +4258,5 @@
     "platform-overrides": {
         "php": "8.4.1"
     },
-    "plugin-api-version": "2.9.0"
+    "plugin-api-version": "2.11.0"
 }
