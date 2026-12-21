@@ -19,7 +19,7 @@ final class Report
             !is_string($status) || trim($status) === '' || ($client === null && $gateway === null)
             || (isset($data['id']) && ($client === null || !preg_match('/^[1-9]\d*$/D', $client)))
             || (isset($data['msg_id']) && $gateway === null)
-            || ($channel === null && $status !== 'REJECTED')
+            || ($channel === null && ($status !== 'REJECTED' || $client === null || $gateway !== null))
             || ($channel !== null && !in_array($channel, ['sms', 'viber'], true))
             || ($query !== null && $query->clientId !== $client)
             || ($query?->gatewayId !== null && $gateway !== null && $query->gatewayId !== $gateway)
@@ -29,6 +29,9 @@ final class Report
         $time = $data['updated'] ?? null;
         $at = null;
         if ($time !== null) {
+            if (is_string($time) && str_ends_with($time, 'Z')) {
+                $time = substr($time, 0, -1) . '+00:00';
+            }
             $at = is_string($time) && !str_contains($time, "\0")
                 ? \DateTimeImmutable::createFromFormat('!Y-m-d\TH:i:sP', $time) : false;
             if (!$at || $at->format('Y-m-d\TH:i:sP') !== $time) {
@@ -52,7 +55,7 @@ final class Report
         if (!is_string($reason) || !preg_match('/^[a-z0-9._-]{1,100}$/iD', $reason)) {
             $reason = null;
         }
-        $facts = [$client, $gateway, $status, $channel, $time, $reason];
+        $facts = [$client, $gateway, $status, $channel, $at?->getTimestamp(), $reason];
         return new D\DeliveryReceipt(
             new D\Reference($scope, $gateway, $client),
             ($query ? 'poll:' : 'hook:') . hash('sha256', json_encode($facts, JSON_THROW_ON_ERROR)),

@@ -147,6 +147,9 @@ class Service implements D\ServiceInterface, D\StatusProviderInterface
     {
         $index = [];
         foreach ($items as $item) {
+            if (!is_array($item) || !is_array($item['data'] ?? null)) {
+                continue;
+            }
             $id = Wire::id($item['data']['id'] ?? null);
             if ($id !== null) {
                 $index[$id] = array_key_exists($id, $index) ? null : $item;

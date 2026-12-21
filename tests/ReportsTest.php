@@ -27,6 +27,7 @@ final class ReportsTest extends TestCase
     {
         $ok = ['success' => true, 'data' => ['id' => 1, 'msg_id' => '42']];
         $service = $this->service(new MockHandler([$this->response([
+            'bad', ['success' => true, 'data' => 'bad'],
             $ok, $ok, ['success' => true, 'data' => ['id' => 2]],
             ['success' => true, 'data' => ['id' => 3, 'msg_id' => '90000000000000000001']],
         ])]));
@@ -66,9 +67,42 @@ final class ReportsTest extends TestCase
         }
     }
 
+    public function testCoreRejectsClientIdReuseBeforeDispatch(): void
+    {
+        $service = $this->service(new MockHandler());
+        $message = new D\Message('Hi', '12025550101');
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Duplicate clientId');
+        $service->submit(new D\Request(
+            $service->scope(),
+            'op',
+            new D\Attempt('a', $message, '42'),
+            new D\Attempt('b', $message, '42'),
+        ));
+    }
+
+    public function testUtcAndInvalidReports(): void
+    {
+        $data = ['id' => 123, 'type' => 'sms', 'status' => 'DELIVERED', 'status_detail' => 'arbitrary text'];
+        $first = $this->parse($data + ['updated' => '2026-01-02T03:04:05Z']);
+        $second = $this->parse($data + ['updated' => '2026-01-02T03:04:05+00:00']);
+        self::assertTrue($first->equals($second));
+        self::assertNull($first->reason);
+        $naive = $data + ['updated' => '2026-01-02T03:04:05'];
+        foreach ([$naive, ['msg_id' => '1', 'status' => 'REJECTED']] as $invalid) {
+            try {
+                $this->parse($invalid);
+                self::fail('Malformed receipt accepted');
+            } catch (D\Exception $error) {
+                self::assertNotEmpty($error->getMessage());
+            }
+        }
+    }
+
     public function testPartialLookup(): void
     {
         $handler = new MockHandler([$this->response([
+            'bad', ['success' => true, 'data' => 'bad'],
             ['success' => false, 'data' => ['id' => 2]],
             ['success' => true, 'data' => ['id' => 3, 'msg_id' => 'other', 'type' => 'sms', 'status' => 'DELIVERED']],
             ['success' => true, 'data' => ['id' => 1, 'type' => 'viber', 'status' => 'READ']],
