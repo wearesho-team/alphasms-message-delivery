@@ -8,7 +8,7 @@ use Wearesho\Delivery as D;
 use Psr\Http\Message\ResponseInterface;
 use GuzzleHttp;
 
-class Service implements D\ServiceInterface, D\StatusProviderInterface
+class Service implements D\RequestPlannerInterface, D\StatusProviderInterface
 {
     public const NAME = 'alphasms';
 
@@ -21,7 +21,12 @@ class Service implements D\ServiceInterface, D\StatusProviderInterface
         private readonly ConfigInterface $config,
         private readonly GuzzleHttp\ClientInterface $client,
         string $account,
+        private readonly ?\Closure $nextClientId = null,
+        private readonly int $maxBatch = 100,
     ) {
+        if ($maxBatch < 1) {
+            throw new \InvalidArgumentException('Invalid batch limit');
+        }
         $this->scope = new D\Scope(self::NAME, $account);
     }
 
@@ -116,6 +121,30 @@ class Service implements D\ServiceInterface, D\StatusProviderInterface
         return TelegramOtp\Response::parse($responseItem['data']);
     }
 
+    /** @param list<D\Attempt> $attempts */
+    public function planRequests(array $attempts): array
+    {
+        $allocate = $this->nextClientId ?? throw new \LogicException('Configure an account-wide ID allocator');
+        foreach ($attempts as $attempt) {
+            // Validate every message before consuming any sequence values.
+            $this->getRequestBody(1, $attempt->message);
+        }
+        $requests = [];
+        foreach (array_chunk($attempts, $this->maxBatch) as $chunk) {
+            $prepared = [];
+            foreach ($chunk as $attempt) {
+                $id = $allocate($this->scope);
+                if (!is_string($id)) {
+                    throw new \InvalidArgumentException('The allocator must return a decimal string');
+                }
+                self::clientNumber($id);
+                $prepared[] = new D\Attempt($attempt->id, $attempt->message, clientId: $id);
+            }
+            $requests[] = new D\Request($this->scope, D\Plan::id(), ...$prepared);
+        }
+        return $requests;
+    }
+
     public function validate(D\Request $request): void
     {
         $this->payload($request);
@@ -124,6 +153,9 @@ class Service implements D\ServiceInterface, D\StatusProviderInterface
     private function payload(D\Request $request): array
     {
         $this->scope->assertMatches($request->scope);
+        if (count($request->attempts) > $this->maxBatch) {
+            throw new \InvalidArgumentException('Request exceeds configured batch limit');
+        }
         $data = [];
         foreach ($request->attempts as $attempt) {
             if ($attempt->recipientKey !== null) {
